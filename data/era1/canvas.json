@@ -180,6 +180,12 @@
       "y": -3,
       "pattern": "p12",
       "seed": false
+    },
+    {
+      "x": -3,
+      "y": -4,
+      "pattern": "p1",
+      "seed": false
     }
   ]
 }

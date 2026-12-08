@@ -186,6 +186,30 @@
       "y": -4,
       "pattern": "p1",
       "seed": false
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "pattern": "p1",
+      "seed": false
+    },
+    {
+      "x": -4,
+      "y": 1,
+      "pattern": "p12",
+      "seed": false
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "pattern": "p7",
+      "seed": false
+    },
+    {
+      "x": 1,
+      "y": -4,
+      "pattern": "p14",
+      "seed": false
     }
   ]
 }

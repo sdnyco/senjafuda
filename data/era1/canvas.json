@@ -1,5 +1,5 @@
 {
-  "frame_size": 9,
+  "frame_size": 11,
   "cells": [
     {
       "x": 0,
@@ -209,6 +209,108 @@
       "x": 1,
       "y": -4,
       "pattern": "p14",
+      "seed": false
+    },
+    {
+      "x": 4,
+      "y": -4,
+      "pattern": "p12",
+      "seed": false
+    },
+    {
+      "x": -2,
+      "y": 4,
+      "pattern": "p4",
+      "seed": false
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "pattern": "p12",
+      "seed": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "pattern": "p14",
+      "seed": false
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "pattern": "p0",
+      "seed": false
+    },
+    {
+      "x": 2,
+      "y": -5,
+      "pattern": "p0",
+      "seed": false
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "pattern": "p5",
+      "seed": false
+    },
+    {
+      "x": 4,
+      "y": -3,
+      "pattern": "p7",
+      "seed": false
+    },
+    {
+      "x": 5,
+      "y": -3,
+      "pattern": "p6",
+      "seed": false
+    },
+    {
+      "x": 3,
+      "y": -4,
+      "pattern": "p11",
+      "seed": false
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "pattern": "p1",
+      "seed": false
+    },
+    {
+      "x": -5,
+      "y": -4,
+      "pattern": "p7",
+      "seed": false
+    },
+    {
+      "x": -5,
+      "y": -5,
+      "pattern": "p10",
+      "seed": false
+    },
+    {
+      "x": -4,
+      "y": -4,
+      "pattern": "p15",
+      "seed": false
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "pattern": "p11",
+      "seed": false
+    },
+    {
+      "x": 0,
+      "y": -3,
+      "pattern": "p14",
+      "seed": false
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "pattern": "p2",
       "seed": false
     }
   ]

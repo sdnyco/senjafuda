@@ -1,5 +1,5 @@
 {
-  "frame_size": 11,
+  "frame_size": 13,
   "cells": [
     {
       "x": 0,
@@ -311,6 +311,156 @@
       "x": 0,
       "y": 3,
       "pattern": "p2",
+      "seed": false
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "pattern": "p6",
+      "seed": false
+    },
+    {
+      "x": -5,
+      "y": -2,
+      "pattern": "p2",
+      "seed": false
+    },
+    {
+      "x": -4,
+      "y": -3,
+      "pattern": "p10",
+      "seed": false
+    },
+    {
+      "x": -1,
+      "y": -5,
+      "pattern": "p3",
+      "seed": false
+    },
+    {
+      "x": -4,
+      "y": 2,
+      "pattern": "p8",
+      "seed": false
+    },
+    {
+      "x": 2,
+      "y": -1,
+      "pattern": "p10",
+      "seed": false
+    },
+    {
+      "x": -3,
+      "y": 5,
+      "pattern": "p12",
+      "seed": false
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "pattern": "p5",
+      "seed": false
+    },
+    {
+      "x": 4,
+      "y": -6,
+      "pattern": "p5",
+      "seed": false
+    },
+    {
+      "x": -6,
+      "y": -4,
+      "pattern": "p1",
+      "seed": false
+    },
+    {
+      "x": 5,
+      "y": -6,
+      "pattern": "p7",
+      "seed": false
+    },
+    {
+      "x": -5,
+      "y": 3,
+      "pattern": "p7",
+      "seed": false
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "pattern": "p4",
+      "seed": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "pattern": "p3",
+      "seed": false
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "pattern": "p2",
+      "seed": false
+    },
+    {
+      "x": -1,
+      "y": 6,
+      "pattern": "p15",
+      "seed": false
+    },
+    {
+      "x": -2,
+      "y": 1,
+      "pattern": "p13",
+      "seed": false
+    },
+    {
+      "x": -4,
+      "y": -2,
+      "pattern": "p6",
+      "seed": false
+    },
+    {
+      "x": -1,
+      "y": -1,
+      "pattern": "p15",
+      "seed": false
+    },
+    {
+      "x": 3,
+      "y": -2,
+      "pattern": "p7",
+      "seed": false
+    },
+    {
+      "x": -3,
+      "y": -6,
+      "pattern": "p15",
+      "seed": false
+    },
+    {
+      "x": 0,
+      "y": -6,
+      "pattern": "p0",
+      "seed": false
+    },
+    {
+      "x": 6,
+      "y": -4,
+      "pattern": "p10",
+      "seed": false
+    },
+    {
+      "x": -4,
+      "y": 6,
+      "pattern": "p9",
+      "seed": false
+    },
+    {
+      "x": -2,
+      "y": 6,
+      "pattern": "p8",
       "seed": false
     }
   ]

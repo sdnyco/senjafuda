@@ -462,6 +462,18 @@
       "y": 6,
       "pattern": "p8",
       "seed": false
+    },
+    {
+      "x": -4,
+      "y": 4,
+      "pattern": "p4",
+      "seed": false
+    },
+    {
+      "x": -6,
+      "y": 1,
+      "pattern": "p9",
+      "seed": false
     }
   ]
 }

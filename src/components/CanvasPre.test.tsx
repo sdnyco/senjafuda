@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  canvasLegend,
   frameHalf,
   renderCanvasText,
   type CanvasCell,
@@ -123,5 +124,48 @@ describe("CanvasPre text identity", () => {
     assert.ok(text.includes("▢"), "missing ▢");
     assert.ok(text.includes("?"), "missing ?");
     assert.ok(/\b10\b/.test(text) || text.includes("10"), "missing two-digit col");
+  });
+
+  it("keeps column pad spaces inside the label span (single- and two-digit)", () => {
+    const { cells, assigned } = fixtureCells(15);
+    const markup = renderToStaticMarkup(
+      <CanvasPre frameSize={15} cells={cells} assigned={assigned} />,
+    );
+    // Column 0: leading pad space inside .canvas-col-label-pad
+    assert.match(
+      markup,
+      /canvas-col-label"[^>]*>\s*<span class="canvas-col-label-pad"> <\/span><span class="canvas-col-label-text">0<\/span>/,
+    );
+    // Column 10: empty pad inside the span (no leading space outside)
+    assert.match(
+      markup,
+      /canvas-col-label"[^>]*>\s*<span class="canvas-col-label-pad"><\/span><span class="canvas-col-label-text">10<\/span>/,
+    );
+    // Pad is inside the span: only the single join space precedes each label.
+    assert.doesNotMatch(markup, /  <span class="canvas-col-label"/);
+  });
+
+  it("legend textContent matches canvasLegend", () => {
+    for (const show of [false, true]) {
+      const markup = renderToStaticMarkup(
+        <CanvasPre
+          frameSize={5}
+          cells={[]}
+          assigned={show ? { x: 1, y: 0 } : null}
+        />,
+      );
+      const legend = markup.match(/<p class="canvas-legend">([\s\S]*?)<\/p>/);
+      assert.ok(legend);
+      const text = legend[1]!
+        .replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&")
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) =>
+          String.fromCodePoint(parseInt(hex, 16)),
+        )
+        .replace(/&#(\d+);/g, (_, dec: string) =>
+          String.fromCodePoint(Number(dec)),
+        );
+      assert.equal(text, canvasLegend(show));
+    }
   });
 });

@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
-  canvasLegend,
   frameHalf,
   indexWidth,
   type CanvasCell,
@@ -84,6 +83,8 @@ export function renderCanvasNodes(opts: {
   let key = 0;
 
   // Header: leading spacer (w spaces) + gap + column labels.
+  // Pad spaces live inside the label span so every column (incl. 10+)
+  // shares the same pitch as the cells: span width = S + G·(w−1)/w.
   nodes.push(
     <span key={key++} className="canvas-header-spacer">
       {" ".repeat(w)}
@@ -93,10 +94,10 @@ export function renderCanvasNodes(opts: {
   for (let col = 0; col < s; col++) {
     if (col > 0) nodes.push(" ");
     const { pad, content } = splitPad(String(col), w);
-    if (pad) nodes.push(pad);
     nodes.push(
       <span key={key++} className="canvas-col-label">
-        {content}
+        <span className="canvas-col-label-pad">{pad}</span>
+        <span className="canvas-col-label-text">{content}</span>
       </span>,
     );
   }
@@ -134,7 +135,6 @@ export function CanvasPre({
 }: Props) {
   const showAssigned = Boolean(assigned);
   const w = indexWidth(frameSize);
-  const legend = canvasLegend(showAssigned);
   const style = { ["--canvas-w" as string]: String(w) } as CSSProperties;
 
   return (
@@ -142,7 +142,28 @@ export function CanvasPre({
       <pre className="canvas-pre" tabIndex={0} style={style}>
         {renderCanvasNodes({ frameSize, cells, assigned })}
       </pre>
-      <p className="canvas-legend">{legend}</p>
+      <Legend showAssigned={showAssigned} />
     </div>
+  );
+}
+
+/** Same characters as canvasLegend(); · ▢ ? use the canvas font. */
+function Legend({ showAssigned }: { showAssigned: boolean }) {
+  return (
+    <p className="canvas-legend">
+      <span className="canvas-legend-glyph">·</span>
+      {" not yet drawn   "}
+      <span className="canvas-legend-glyph">▢</span>
+      {
+        " deliberately left empty (the centre was left empty by the author)"
+      }
+      {showAssigned ? (
+        <>
+          {"   "}
+          <span className="canvas-legend-glyph">?</span>
+          {" your cell"}
+        </>
+      ) : null}
+    </p>
   );
 }

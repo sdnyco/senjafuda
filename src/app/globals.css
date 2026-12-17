@@ -306,12 +306,34 @@ code,
 }
 
 .canvas-col-label {
-  display: inline-block;
+  /* Pitch matches cells: only one join-space between spans, so the span
+     absorbs the (w−1) pad spaces as width G·(w−1)/w before the S cell. */
+  display: inline-flex;
+  width: calc(
+    var(--canvas-s) + var(--canvas-g) * (var(--canvas-w) - 1) /
+      var(--canvas-w)
+  );
+  height: var(--canvas-s);
+  vertical-align: top;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.canvas-col-label-pad {
+  flex: 0 0
+    calc(var(--canvas-g) * (var(--canvas-w) - 1) / var(--canvas-w));
+  width: calc(var(--canvas-g) * (var(--canvas-w) - 1) / var(--canvas-w));
+  overflow: hidden;
+  font-size: 0;
+  line-height: 0;
+}
+
+.canvas-col-label-text {
+  flex: 0 0 var(--canvas-s);
   width: var(--canvas-s);
   height: var(--canvas-s);
   line-height: var(--canvas-s);
   text-align: center;
-  vertical-align: top;
   box-sizing: border-box;
 }
 
@@ -348,6 +370,10 @@ code,
   color: var(--muted);
   margin: 0.35rem 0 0;
   max-width: none;
+}
+
+.canvas-legend-glyph {
+  font-family: var(--font-canvas);
 }
 
 .shell-wide {

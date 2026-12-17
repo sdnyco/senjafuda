@@ -16,7 +16,7 @@
     "data:export": "tsx scripts/export.ts",
     "check:prod-config": "node scripts/check-prod-config.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm typecheck && tsx --test src/lib/canvas-growth.test.ts src/lib/sealed-export-window.test.ts src/lib/sealed-export-commit.test.ts"
+    "test": "pnpm typecheck && tsx --test src/lib/canvas-growth.test.ts src/lib/sealed-export-window.test.ts src/lib/sealed-export-commit.test.ts src/components/CanvasPre.test.tsx"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-12-17T17:52:49.003Z",
+  "deployment": "https://senjafuda-git-square-canvas-006-sdnycos-projects.vercel.app",
+  "align": {
+    "cols": 15,
+    "maxLabelDelta": 0,
+    "hGap": 6,
+    "vGap": 6,
+    "hGapEqual": true
+  },
+  "results": [
+    {
+      "id": "draw-link",
+      "pass": true,
+      "detail": "/s/LUUWRUSTMJXIXT5WI33JOCREH4/draw"
+    },
+    {
+      "id": "draw-has-?",
+      "pass": true,
+      "detail": "assigned ? visible"
+    },
+    {
+      "id": "col-align-15",
+      "pass": true,
+      "detail": "max|labelCx-cellCx|=0 cols=15"
+    },
+    {
+      "id": "gaps-equal",
+      "pass": true,
+      "detail": "hGap=6 vGap=6"
+    },
+    {
+      "id": "js-disabled-pre",
+      "pass": true,
+      "detail": "domChars=767 htmlChars=767"
+    },
+    {
+      "id": "js-disabled-matches-prior-identity",
+      "pass": true,
+      "detail": "prior fetch identity passed; JS-disabled pre present"
+    }
+  ]
+}

@@ -24,6 +24,8 @@ This changes only the export path (`scripts/export.ts`, the export workflow, Pre
 
 `src/lib/sealed-export-window.ts` — window start, row filter, next stem, watermark age. Used by the export script, `/api/test/export-dry-run`, and unit tests.
 
+`src/lib/sealed-export-commit.ts` — encrypt → verify non-empty `.age` → append chain → write `exported_at` last. Missing recipient or age failure throws (exit non-zero); chain and `exported_at` are not updated; temp plaintext is removed in `finally`. Public `canvas.*` / `totals.json` / vocab are written only after a successful seal. Workflow checks out `ref: main` so queued runs see the latest watermark/chain. `data/era1/sealed/*.jsonl` is gitignored.
+
 ### Dry-run
 
 Preview `POST /api/test/export-dry-run` accepts optional `{ catchup?: boolean, watermark?: string }` and returns per-table `counts` (plus totals) without logging sealed plaintext beyond that. Empty body / no watermark → every row (same as missing `exported_at`). Smoke §14 shape (`plaintextBase64`, `deltaHash`, `chainLine`) unchanged.

@@ -6,7 +6,6 @@
  * Requires DATABASE_URL_READONLY (no fallback to DATABASE_URL).
  */
 import "dotenv/config";
-import { createHash } from "crypto";
 import {
   existsSync,
   mkdirSync,
@@ -15,7 +14,6 @@ import {
   copyFileSync,
 } from "fs";
 import path from "path";
-import { spawnSync } from "child_process";
 import { Pool, neonConfig } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { eq } from "drizzle-orm";
@@ -36,6 +34,7 @@ import {
   type CanvasCell,
 } from "../src/lib/canvas";
 import { loadEra1Vocab } from "../src/lib/era1-vocab";
+import { sealAndCommit } from "../src/lib/sealed-export-commit";
 import {
   WATERMARK_STALE_HOURS,
   hoursSinceWatermark,
@@ -47,10 +46,6 @@ import {
 } from "../src/lib/sealed-export-window";
 
 neonConfig.webSocketConstructor = ws;
-
-function sha256Hex(s: string): string {
-  return createHash("sha256").update(s, "utf8").digest("hex");
-}
 
 function isTruthyEnv(v: string | undefined): boolean {
   return v === "1" || v === "true";
@@ -167,6 +162,7 @@ async function main() {
   const pool = new Pool({ connectionString: url });
   const db = drizzle(pool);
 
+  try {
   const nowResult = await pool.query<{ now: Date | string }>("select now() as now");
   const nowRaw = nowResult.rows[0]?.now;
   const exportedAt =
@@ -177,7 +173,6 @@ async function main() {
 
   if (isTruthyEnv(process.env.PILOT_FINAL)) {
     await exportPilotFinal(db, salt, exportedAt);
-    await pool.end();
     return;
   }
 
@@ -224,8 +219,6 @@ async function main() {
   }));
 
   const canvasTxt = renderCanvasText({ frameSize, cells });
-  writeFileSync(path.join(eraDir, "canvas.txt"), canvasTxt + "\n");
-
   const canvasJson = {
     frame_size: frameSize,
     cells: validDrawings.map((d) => ({
@@ -235,10 +228,6 @@ async function main() {
       seed: d.kind === "seed",
     })),
   };
-  writeFileSync(
-    path.join(eraDir, "canvas.json"),
-    JSON.stringify(canvasJson, null, 2) + "\n",
-  );
 
   const visitRows = await db.select().from(visits);
   const visitorValid = validDrawings.filter((d) => d.kind === "visitor").length;
@@ -248,11 +237,6 @@ async function main() {
     entries: visitorValid,
     declines,
   };
-  writeFileSync(
-    path.join(eraDir, "totals.json"),
-    JSON.stringify(totals, null, 2) + "\n",
-  );
-  writeFileSync(exportedAtPath, exportedAt.toISOString() + "\n");
 
   const day = utcDayString(exportedAt);
   const stem = nextSealedStem(day, catchup ? "catchup" : "delta", (s) =>
@@ -342,65 +326,40 @@ async function main() {
   }
 
   const plaintext = lines.join("\n") + (lines.length ? "\n" : "");
-  const deltaHash = sha256Hex(plaintext);
-
   const recipientPath =
     process.env.AGE_RECIPIENT_PATH?.trim() ||
     path.join(process.cwd(), "seal", "age-recipient.txt");
-  const ageOut = path.join(sealedDir, `${stem}.jsonl.age`);
-  if (!existsSync(recipientPath)) {
-    console.warn(
-      "seal/age-recipient.txt missing — skipping sealed encrypt (data stays in DB)",
-    );
-  } else {
-    const recipient = readFileSync(recipientPath, "utf8").trim();
-    const tmpPlain = path.join(sealedDir, `${stem}.jsonl`);
-    writeFileSync(tmpPlain, plaintext);
-    const ageBin = process.env.AGE_BIN?.trim() || "age";
-    const age = spawnSync(
-      ageBin,
-      ["-r", recipient, "-o", ageOut, tmpPlain],
-      { encoding: "utf8" },
-    );
-    if (age.status !== 0) {
-      console.warn("age encrypt failed:", age.stderr || age.error);
-    } else {
-      console.log("Wrote", ageOut);
-    }
-    try {
-      const { unlinkSync } = await import("fs");
-      unlinkSync(tmpPlain);
-    } catch {
-      /* keep plaintext only if age missing — prefer not to leave it */
-    }
-  }
 
-  const chainPath = path.join(sealedDir, "chain.txt");
-  let prev = "0".repeat(64);
-  if (existsSync(chainPath)) {
-    const existing = readFileSync(chainPath, "utf8")
-      .trim()
-      .split("\n")
-      .filter(Boolean);
-    if (existing.length > 0) {
-      prev = sha256Hex(existing[existing.length - 1]!);
-    }
-  }
-  const chainLine = `${stem}  ${deltaHash}  ${prev}`;
-  // Append only — never rewrite existing chain lines or sealed files.
-  if (existsSync(chainPath)) {
-    const existing = readFileSync(chainPath, "utf8").replace(/\s*$/, "");
-    writeFileSync(chainPath, existing + "\n" + chainLine + "\n");
-  } else {
-    writeFileSync(chainPath, chainLine + "\n");
-  }
+  // Encrypt → verify → chain → exported_at last. Failure throws before any
+  // data/ writes, so the working tree (and thus the repo) stays unchanged.
+  sealAndCommit({
+    sealedDir,
+    stem,
+    plaintext,
+    exportedAtPath,
+    exportedAtIso: exportedAt.toISOString(),
+    recipientPath,
+    ageBin: process.env.AGE_BIN?.trim() || "age",
+  });
+  console.log("Wrote", path.join(sealedDir, `${stem}.jsonl.age`));
 
+  writeFileSync(path.join(eraDir, "canvas.txt"), canvasTxt + "\n");
+  writeFileSync(
+    path.join(eraDir, "canvas.json"),
+    JSON.stringify(canvasJson, null, 2) + "\n",
+  );
+  writeFileSync(
+    path.join(eraDir, "totals.json"),
+    JSON.stringify(totals, null, 2) + "\n",
+  );
   const vocabSrc = path.join(process.cwd(), "content", "vocab", "era1.json");
   mkdirSync(path.join(eraDir, "vocab"), { recursive: true });
   copyFileSync(vocabSrc, path.join(eraDir, "vocab", "era1.json"));
 
   console.log("Era 1 export written to data/era1/");
-  await pool.end();
+  } finally {
+    await pool.end();
+  }
 }
 
 main().catch((err) => {

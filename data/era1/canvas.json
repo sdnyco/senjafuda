@@ -516,6 +516,12 @@
       "y": 7,
       "pattern": "p12",
       "seed": false
+    },
+    {
+      "x": -2,
+      "y": -5,
+      "pattern": "p10",
+      "seed": false
     }
   ]
 }

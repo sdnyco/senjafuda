@@ -2,13 +2,21 @@ name: Nightly data export
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       pilot_final:
         description: "Export pilot tables into data/pilot-2026-10/ (one-shot after era1 deploy)"
         type: boolean
         default: false
+      catchup:
+        description: "Seal every era-1 row into YYYY-MM-DD-catchup.jsonl.age (one-shot gap fill)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: export
+  cancel-in-progress: false
 
 # contents:write only on this export job (spec §12)
 permissions:
@@ -43,6 +51,7 @@ jobs:
           DATABASE_URL_READONLY: ${{ secrets.DATABASE_URL_READONLY }}
           EXPORT_ID_SALT: ${{ secrets.EXPORT_ID_SALT }}
           PILOT_FINAL: ${{ inputs.pilot_final == true && '1' || '' }}
+          CATCHUP: ${{ inputs.catchup == true && '1' || '' }}
         run: pnpm exec tsx scripts/export.ts
 
       - name: Commit if changed

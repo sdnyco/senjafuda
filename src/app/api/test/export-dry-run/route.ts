@@ -6,6 +6,13 @@ import { canvasState, census, drawings, visits } from "@/db/schema";
 import { renderCanvasText, type CanvasCell } from "@/lib/canvas";
 import { publicId } from "@/lib/public-id";
 import { era1EffectiveStatus } from "@/lib/era1-effective-status";
+import {
+  nextSealedStem,
+  parseExportedAt,
+  rowInSealedWindow,
+  sealedWindowStart,
+  utcDayString,
+} from "@/lib/sealed-export-window";
 import { refuseProductionTestRoute } from "@/lib/test-routes";
 import { testHooksAllowed } from "@/lib/test-hooks";
 
@@ -15,9 +22,19 @@ function sha256Hex(s: string): string {
   return createHash("sha256").update(s, "utf8").digest("hex");
 }
 
+type DryRunBody = {
+  catchup?: boolean;
+  watermark?: string | null;
+};
+
 /**
  * Preview-only §14 helper: build public export blobs + sealed delta plaintext
  * for the smoke runner to age-encrypt/decrypt locally with a throwaway key.
+ *
+ * Body (optional JSON):
+ *   { catchup?: boolean, watermark?: string }
+ * No watermark and not catchup → every row (same as missing exported_at).
+ * Counts only are returned alongside plaintext for Preview verification.
  */
 export async function POST(request: NextRequest) {
   const refused = refuseProductionTestRoute();
@@ -26,10 +43,30 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Not found", { status: 404 });
   }
 
+  let body: DryRunBody = {};
+  try {
+    const text = await request.text();
+    if (text.trim()) body = JSON.parse(text) as DryRunBody;
+  } catch {
+    return NextResponse.json({ ok: false, error: "invalid JSON body" }, { status: 400 });
+  }
+
+  const catchup = body.catchup === true;
+  const watermark = catchup
+    ? null
+    : parseExportedAt(
+        body.watermark === undefined || body.watermark === null
+          ? null
+          : String(body.watermark),
+      );
+  const windowStart = catchup ? null : sealedWindowStart(watermark);
+
   const salt = process.env.EXPORT_ID_SALT || randomBytes(16).toString("hex");
   const db = getDb();
   const exportedAt = new Date();
-  const day = exportedAt.toISOString().slice(0, 10);
+  const day = utcDayString(exportedAt);
+  // Dry-run does not touch the sealed directory; stems assume a fresh day file.
+  const stem = nextSealedStem(day, catchup ? "catchup" : "delta", () => false);
 
   const frameRows = await db
     .select()
@@ -72,17 +109,21 @@ export async function POST(request: NextRequest) {
   const hasUa =
     /ua_class|ua_family|Mozilla\/|Chrome\/|User-Agent/i.test(publicBlob);
 
-  const start = new Date(
-    Date.UTC(
-      exportedAt.getUTCFullYear(),
-      exportedAt.getUTCMonth(),
-      exportedAt.getUTCDate(),
-    ),
+  const drawingRows = await db.select().from(drawings);
+  const censusRows = await db.select().from(census);
+
+  const visitDelta = visitRows.filter((r) =>
+    rowInSealedWindow(r.issuedAt, r.updatedAt, windowStart),
   );
+  const drawingDelta = drawingRows.filter((r) =>
+    rowInSealedWindow(r.createdAt, r.updatedAt, windowStart),
+  );
+  const censusDelta = censusRows.filter((r) =>
+    rowInSealedWindow(r.answeredAt, r.updatedAt, windowStart),
+  );
+
   const lines: string[] = [];
-  for (const r of visitRows.filter(
-    (r) => r.issuedAt >= start || r.updatedAt >= start,
-  )) {
+  for (const r of visitDelta) {
     lines.push(
       JSON.stringify({
         table: "visits",
@@ -112,9 +153,7 @@ export async function POST(request: NextRequest) {
       }),
     );
   }
-  for (const r of (
-    await db.select().from(drawings)
-  ).filter((r) => r.createdAt >= start || r.updatedAt >= start)) {
+  for (const r of drawingDelta) {
     lines.push(
       JSON.stringify({
         table: "drawings",
@@ -133,9 +172,7 @@ export async function POST(request: NextRequest) {
       }),
     );
   }
-  for (const r of (
-    await db.select().from(census)
-  ).filter((r) => r.answeredAt >= start || r.updatedAt >= start)) {
+  for (const r of censusDelta) {
     lines.push(
       JSON.stringify({
         table: "census",
@@ -155,10 +192,11 @@ export async function POST(request: NextRequest) {
 
   const plaintext = lines.join("\n") + (lines.length ? "\n" : "");
   const deltaHash = sha256Hex(plaintext);
-  const chainLine = `${day}  ${deltaHash}  ${"0".repeat(64)}`;
+  const chainLine = `${stem}  ${deltaHash}  ${"0".repeat(64)}`;
 
   return NextResponse.json({
     ok: true,
+    catchup,
     publicClean: !hasVisitId && !hasIsoTs && !hasUa,
     hasVisitId,
     hasIsoTs,
@@ -166,6 +204,15 @@ export async function POST(request: NextRequest) {
     deltaHash,
     chainLine,
     day,
+    stem,
+    counts: {
+      visits: visitDelta.length,
+      drawings: drawingDelta.length,
+      census: censusDelta.length,
+      visitsTotal: visitRows.length,
+      drawingsTotal: drawingRows.length,
+      censusTotal: censusRows.length,
+    },
     plaintextBase64: Buffer.from(plaintext, "utf8").toString("base64"),
   });
 }

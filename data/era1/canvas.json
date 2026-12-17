@@ -1,5 +1,5 @@
 {
-  "frame_size": 13,
+  "frame_size": 15,
   "cells": [
     {
       "x": 0,
@@ -503,6 +503,18 @@
       "x": 6,
       "y": 1,
       "pattern": "p2",
+      "seed": false
+    },
+    {
+      "x": -5,
+      "y": -1,
+      "pattern": "p4",
+      "seed": false
+    },
+    {
+      "x": -4,
+      "y": 7,
+      "pattern": "p12",
       "seed": false
     }
   ]

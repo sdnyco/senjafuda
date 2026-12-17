@@ -1,0 +1,44 @@
+{
+  "deployment": "https://senjafuda-git-square-canvas-006-sdnycos-projects.vercel.app",
+  "checkedAt": "2026-12-17T17:50:09.383Z",
+  "frameSize": 15,
+  "visitId": "P5USMZLC6ILTMTHACVYMRCDOBI",
+  "cellCount": 88,
+  "results": [
+    {
+      "id": "dry-run-catchup",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "cells",
+      "pass": true,
+      "detail": "valid drawings=88"
+    },
+    {
+      "id": "home-fetch",
+      "pass": true,
+      "detail": "status=200 frameSize=15 chars=767"
+    },
+    {
+      "id": "home-text-identity",
+      "pass": true,
+      "detail": "pre === renderCanvasText(live cells)"
+    },
+    {
+      "id": "draw-fetch",
+      "pass": true,
+      "detail": "status=200 has?= true chars=767"
+    },
+    {
+      "id": "draw-text-identity",
+      "pass": true,
+      "detail": "draw pre === renderCanvasText(…, assigned {1,0})"
+    },
+    {
+      "id": "llms.txt",
+      "pass": true,
+      "detail": "Preview === production (sha256[0:16]=f55ed2847bcbe65e)"
+    }
+  ]
+}

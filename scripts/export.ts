@@ -6,7 +6,6 @@
  * Requires DATABASE_URL_READONLY (no fallback to DATABASE_URL).
  */
 import "dotenv/config";
-import { createHash } from "crypto";
 import {
   existsSync,
   mkdirSync,
@@ -15,7 +14,6 @@ import {
   copyFileSync,
 } from "fs";
 import path from "path";
-import { spawnSync } from "child_process";
 import { Pool, neonConfig } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { eq } from "drizzle-orm";
@@ -36,15 +34,31 @@ import {
   type CanvasCell,
 } from "../src/lib/canvas";
 import { loadEra1Vocab } from "../src/lib/era1-vocab";
+import { sealAndCommit } from "../src/lib/sealed-export-commit";
+import {
+  WATERMARK_STALE_HOURS,
+  hoursSinceWatermark,
+  nextSealedStem,
+  parseExportedAt,
+  rowInSealedWindow,
+  sealedWindowStart,
+  utcDayString,
+} from "../src/lib/sealed-export-window";
 
 neonConfig.webSocketConstructor = ws;
 
-function sha256Hex(s: string): string {
-  return createHash("sha256").update(s, "utf8").digest("hex");
+function isTruthyEnv(v: string | undefined): boolean {
+  return v === "1" || v === "true";
 }
 
-function dayStartUtc(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+function appendStepSummary(line: string): void {
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (!summary) return;
+  try {
+    writeFileSync(summary, line + "\n", { flag: "a" });
+  } catch {
+    /* ignore summary write failures */
+  }
 }
 
 async function exportPilotFinal(
@@ -145,15 +159,24 @@ async function main() {
   const salt = process.env.EXPORT_ID_SALT;
   if (!salt) throw new Error("EXPORT_ID_SALT is required");
 
-  const exportedAt = new Date();
   const pool = new Pool({ connectionString: url });
   const db = drizzle(pool);
 
-  if (process.env.PILOT_FINAL === "1" || process.env.PILOT_FINAL === "true") {
+  try {
+  const nowResult = await pool.query<{ now: Date | string }>("select now() as now");
+  const nowRaw = nowResult.rows[0]?.now;
+  const exportedAt =
+    nowRaw instanceof Date ? nowRaw : new Date(String(nowRaw));
+  if (Number.isNaN(exportedAt.getTime())) {
+    throw new Error("SELECT now() returned an unparsable timestamp");
+  }
+
+  if (isTruthyEnv(process.env.PILOT_FINAL)) {
     await exportPilotFinal(db, salt, exportedAt);
-    await pool.end();
     return;
   }
+
+  const catchup = isTruthyEnv(process.env.CATCHUP);
 
   loadEra1Vocab();
   const eraDir =
@@ -162,6 +185,28 @@ async function main() {
   const sealedDir = path.join(eraDir, "sealed");
   mkdirSync(eraDir, { recursive: true });
   mkdirSync(sealedDir, { recursive: true });
+
+  const exportedAtPath = path.join(eraDir, "exported_at");
+  const previousRaw = existsSync(exportedAtPath)
+    ? readFileSync(exportedAtPath, "utf8")
+    : null;
+  const watermark = parseExportedAt(previousRaw);
+  if (!watermark) {
+    console.log(
+      "exported_at missing or unparsable — sealed payload will include every era-1 row",
+    );
+  }
+  const staleHours = hoursSinceWatermark(watermark, exportedAt);
+  if (staleHours != null && staleHours > WATERMARK_STALE_HOURS) {
+    const msg = `Previous export was ${staleHours} hours ago.`;
+    console.log(msg);
+    appendStepSummary(msg);
+  }
+
+  const windowStart = catchup ? null : sealedWindowStart(watermark);
+  if (catchup) {
+    console.log("CATCHUP=1 — sealed payload will include every era-1 row");
+  }
 
   const frameRows = await db.select().from(canvasState).where(eq(canvasState.id, 1));
   const frameSize = frameRows[0]?.frameSize ?? 5;
@@ -174,8 +219,6 @@ async function main() {
   }));
 
   const canvasTxt = renderCanvasText({ frameSize, cells });
-  writeFileSync(path.join(eraDir, "canvas.txt"), canvasTxt + "\n");
-
   const canvasJson = {
     frame_size: frameSize,
     cells: validDrawings.map((d) => ({
@@ -185,10 +228,6 @@ async function main() {
       seed: d.kind === "seed",
     })),
   };
-  writeFileSync(
-    path.join(eraDir, "canvas.json"),
-    JSON.stringify(canvasJson, null, 2) + "\n",
-  );
 
   const visitRows = await db.select().from(visits);
   const visitorValid = validDrawings.filter((d) => d.kind === "visitor").length;
@@ -198,25 +237,25 @@ async function main() {
     entries: visitorValid,
     declines,
   };
-  writeFileSync(
-    path.join(eraDir, "totals.json"),
-    JSON.stringify(totals, null, 2) + "\n",
-  );
-  writeFileSync(path.join(eraDir, "exported_at"), exportedAt.toISOString() + "\n");
 
-  // Sealed delta for this UTC day (created or updated)
-  const start = dayStartUtc(exportedAt);
-  const day = exportedAt.toISOString().slice(0, 10);
-
-  const visitDelta = visitRows.filter(
-    (r) => r.issuedAt >= start || r.updatedAt >= start,
+  const day = utcDayString(exportedAt);
+  const stem = nextSealedStem(day, catchup ? "catchup" : "delta", (s) =>
+    existsSync(path.join(sealedDir, `${s}.jsonl.age`)),
   );
-  const drawingDelta = (
-    await db.select().from(drawings)
-  ).filter((r) => r.createdAt >= start || r.updatedAt >= start);
-  const censusDelta = (
-    await db.select().from(census)
-  ).filter((r) => r.answeredAt >= start || r.updatedAt >= start);
+
+  const visitDelta = visitRows.filter((r) =>
+    rowInSealedWindow(r.issuedAt, r.updatedAt, windowStart),
+  );
+  const drawingDelta = (await db.select().from(drawings)).filter((r) =>
+    rowInSealedWindow(r.createdAt, r.updatedAt, windowStart),
+  );
+  const censusDelta = (await db.select().from(census)).filter((r) =>
+    rowInSealedWindow(r.answeredAt, r.updatedAt, windowStart),
+  );
+
+  console.log(
+    `Sealed ${catchup ? "catch-up" : "delta"} counts: visits=${visitDelta.length} drawings=${drawingDelta.length} census=${censusDelta.length}`,
+  );
 
   const lines: string[] = [];
   for (const r of visitDelta) {
@@ -287,71 +326,40 @@ async function main() {
   }
 
   const plaintext = lines.join("\n") + (lines.length ? "\n" : "");
-  const deltaHash = sha256Hex(plaintext);
-
   const recipientPath =
     process.env.AGE_RECIPIENT_PATH?.trim() ||
     path.join(process.cwd(), "seal", "age-recipient.txt");
-  const ageOut = path.join(sealedDir, `${day}.jsonl.age`);
-  if (!existsSync(recipientPath)) {
-    console.warn(
-      "seal/age-recipient.txt missing — skipping sealed encrypt (data stays in DB)",
-    );
-  } else {
-    const recipient = readFileSync(recipientPath, "utf8").trim();
-    const tmpPlain = path.join(sealedDir, `${day}.jsonl`);
-    writeFileSync(tmpPlain, plaintext);
-    const ageBin = process.env.AGE_BIN?.trim() || "age";
-    const age = spawnSync(
-      ageBin,
-      ["-r", recipient, "-o", ageOut, tmpPlain],
-      { encoding: "utf8" },
-    );
-    if (age.status !== 0) {
-      console.warn("age encrypt failed:", age.stderr || age.error);
-    } else {
-      console.log("Wrote", ageOut);
-    }
-    try {
-      const { unlinkSync } = await import("fs");
-      unlinkSync(tmpPlain);
-    } catch {
-      /* keep plaintext only if age missing — prefer not to leave it */
-    }
-  }
 
-  const chainPath = path.join(sealedDir, "chain.txt");
-  let prev = "0".repeat(64);
-  if (existsSync(chainPath)) {
-    const existing = readFileSync(chainPath, "utf8").trim().split("\n").filter(Boolean);
-    if (existing.length > 0) {
-      prev = sha256Hex(existing[existing.length - 1]!);
-    }
-  }
-  const chainLine = `${day}  ${deltaHash}  ${prev}`;
-  const chainBody = existsSync(chainPath)
-    ? readFileSync(chainPath, "utf8").replace(/\s*$/, "") + "\n" + chainLine + "\n"
-    : chainLine + "\n";
-  // Avoid duplicate same-day lines on re-run
-  if (existsSync(chainPath)) {
-    const linesExisting = readFileSync(chainPath, "utf8").trim().split("\n");
-    const withoutToday = linesExisting.filter((l) => !l.startsWith(day + " "));
-    const rebuilt =
-      withoutToday.join("\n") +
-      (withoutToday.length ? "\n" : "") +
-      chainLine +
-      "\n";
-    writeFileSync(chainPath, rebuilt);
-  } else {
-    writeFileSync(chainPath, chainBody);
-  }
+  // Encrypt → verify → chain → exported_at last. Failure throws before any
+  // data/ writes, so the working tree (and thus the repo) stays unchanged.
+  sealAndCommit({
+    sealedDir,
+    stem,
+    plaintext,
+    exportedAtPath,
+    exportedAtIso: exportedAt.toISOString(),
+    recipientPath,
+    ageBin: process.env.AGE_BIN?.trim() || "age",
+  });
+  console.log("Wrote", path.join(sealedDir, `${stem}.jsonl.age`));
 
+  writeFileSync(path.join(eraDir, "canvas.txt"), canvasTxt + "\n");
+  writeFileSync(
+    path.join(eraDir, "canvas.json"),
+    JSON.stringify(canvasJson, null, 2) + "\n",
+  );
+  writeFileSync(
+    path.join(eraDir, "totals.json"),
+    JSON.stringify(totals, null, 2) + "\n",
+  );
   const vocabSrc = path.join(process.cwd(), "content", "vocab", "era1.json");
   mkdirSync(path.join(eraDir, "vocab"), { recursive: true });
   copyFileSync(vocabSrc, path.join(eraDir, "vocab", "era1.json"));
 
   console.log("Era 1 export written to data/era1/");
-  await pool.end();
+  } finally {
+    await pool.end();
+  }
 }
 
 main().catch((err) => {

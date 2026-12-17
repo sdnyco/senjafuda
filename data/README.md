@@ -10,7 +10,31 @@ This folder is the public, append-only export of **senjafuda**, a visitors' book
 
 From 2026-11-05, links from earlier visits no longer create new visits automatically. Visit counts before that date include crawler-driven remints (89% of visits from 22 Oct to 5 Nov 2026; up to 99% on 28 Oct, when the daily cap was reached). The only remint path is an explicit signed "Start a fresh cell" (`/fresh`) link, and each visit spawns at most one child remint (later `/fresh` follows for the same parent return that child's stale page). This is flow plumbing, not a change of draw conditions: **an era changes when the conditions visitors draw under change** (canvas rules, vocabulary, seal, who may draw); how stale links are handled is not a condition, so this does not start a new era.
 
-## Files
+## Era 1 public files (`era1/`)
+
+| File | Contents |
+|---|---|
+| `canvas.txt` | Current canvas as plain text |
+| `canvas.json` | Valid cells `{x, y, pattern}` (seed flagged); no timestamps or visit ids |
+| `totals.json` | Running totals (visits, entries, declines) as of export |
+| `vocab/era1.json` | Vocabulary snapshot for era 1 |
+| `exported_at` | ISO-8601 UTC timestamp from the database clock (`SELECT now()`), used for `effective_status` and as the next sealed-window watermark |
+
+## Era 1 sealed files (`era1/sealed/`)
+
+Attribution and census answers stay encrypted until 2036-10-18. Each export appends:
+
+- **`YYYY-MM-DD.jsonl.age`** — `age`-encrypted JSONL delta of `visits`, `drawings`, and `census` rows whose primary timestamp (`issued_at` / `created_at` / `answered_at`) **or** `updated_at` is at or after the previous `exported_at` minus 10 minutes. Same-day re-runs never overwrite: they write `YYYY-MM-DD.2.jsonl.age`, `.3`, and so on.
+- **`YYYY-MM-DD-catchup.jsonl.age`** — optional full dump of every era-1 row in those tables (manual `catchup` workflow input); re-runs use `-catchup.2`, etc.
+- **`chain.txt`** — one line appended per sealed file: `stem  sha256(plaintext)  sha256(previous line)` (first line’s previous hash is 64 zero hex digits). The stem matches the file name without `.jsonl.age` (e.g. `2026-12-18`, `2026-12-18.2`, `2026-12-18-catchup`). Existing lines are never rewritten.
+
+Each JSONL line is one row with a `table` field (`visits` | `drawings` | `census`). Visit lines carry `public_id` (never the raw id), status fields, UA class/family enums, and `updated_at`. Drawing and census lines carry their coordinates / field values, `public_id` when tied to a visit, and `updated_at`. A row can appear in two consecutive deltas because of the 10-minute overlap; the copy with the latest `updated_at` is current.
+
+**Sealed export window, fixed on 2026-12-17.** From 2026-10-23 until 2026-12-17, each nightly sealed file held only the rows written between midnight UTC and the time the export ran that day, and no export ran on 2 December. Rows from the rest of each day were missing from the sealed files; they were never missing from the database. On 2026-12-17, `2026-12-17-catchup.jsonl.age` sealed every era-1 row as it stood that day. Since then, each sealed file covers everything since the previous export, with a 10-minute overlap, so a row can appear in two consecutive files: the copy with the latest `updated_at` is current. This changes the export, not the conditions visitors draw under, so it is not a new era.
+
+Exports run nightly (~02:17 UTC) via GitHub Actions using a **read-only** database role. The job never writes to Postgres.
+
+## Pilot archive files (`pilot-2026-10/`)
 
 | File | Contents |
 |---|---|
@@ -18,8 +42,6 @@ From 2026-11-05, links from earlier visits no longer create new visits automatic
 | `answers.jsonl` / `answers.csv` | Long-format answers (`public_id`, `field`, `value`, …) |
 | `vocab/*.json` | Vocabulary snapshots referenced by `vocab_version` |
 | `exported_at` | ISO-8601 UTC timestamp of the export run (`now()` used for `effective_status`) |
-
-Exports run nightly (03:00 UTC) via GitHub Actions using a **read-only** database role. The job never writes to Postgres.
 
 ## Identifiers (`public_id`)
 

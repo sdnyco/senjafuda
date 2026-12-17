@@ -257,9 +257,17 @@ code,
 }
 
 .canvas-pre {
+  /* Square cells: S × S with equal gap G (Rev 1 of spec 006). */
+  --canvas-s: 22px;
+  --canvas-g: 6px;
+  --canvas-w: 2;
+  --canvas-label-w: calc(var(--canvas-s) * 0.9);
+  --canvas-advance: 0.6;
+  --canvas-block-height: 1.175;
   font-family: var(--font-canvas);
-  font-size: 1.15rem;
-  line-height: 1.05;
+  /* Gap = w spaces at this size: font-size = G / (0.6 × w). */
+  font-size: calc(var(--canvas-g) / (var(--canvas-advance) * var(--canvas-w)));
+  line-height: calc(var(--canvas-s) + var(--canvas-g));
   letter-spacing: 0;
   margin: 0;
   padding: 0.75rem 0;
@@ -267,6 +275,72 @@ code,
   white-space: pre;
   tab-size: 1;
   -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 479px) {
+  .canvas-pre {
+    --canvas-s: 16px;
+    --canvas-g: 4px;
+  }
+}
+
+.canvas-header-spacer,
+.canvas-row-label {
+  display: inline-block;
+  width: var(--canvas-label-w);
+  min-width: var(--canvas-label-w);
+  box-sizing: border-box;
+  vertical-align: top;
+  height: var(--canvas-s);
+  line-height: var(--canvas-s);
+}
+
+.canvas-row-label,
+.canvas-col-label {
+  font-size: calc(var(--canvas-s) * 0.5);
+  color: var(--muted);
+}
+
+.canvas-row-label {
+  text-align: right;
+}
+
+.canvas-col-label {
+  display: inline-block;
+  width: var(--canvas-s);
+  height: var(--canvas-s);
+  line-height: var(--canvas-s);
+  text-align: center;
+  vertical-align: top;
+  box-sizing: border-box;
+}
+
+.canvas-cell {
+  display: inline-flex;
+  width: var(--canvas-s);
+  height: var(--canvas-s);
+  vertical-align: top;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.canvas-cell--block {
+  justify-content: flex-start;
+}
+
+.canvas-cell--mark {
+  font-size: calc(0.9 * var(--canvas-s));
+  line-height: 1;
+}
+
+.canvas-cell-glyph {
+  display: inline-block;
+  font-size: calc(var(--canvas-s) / var(--canvas-block-height));
+  line-height: calc(1em * var(--canvas-block-height));
+  transform: scaleX(calc(var(--canvas-block-height) / var(--canvas-advance)));
+  transform-origin: left center;
 }
 
 .canvas-legend {

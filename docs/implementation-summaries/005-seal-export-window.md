@@ -37,11 +37,31 @@ Preview `POST /api/test/export-dry-run` accepts optional `{ catchup?: boolean, w
 
 ## Verification
 
-1. **Unit tests:** `pnpm test` — window, overlap, missing watermark, same-day / catch-up stems.
-2. **Preview (manual):** dry-run with `{ catchup: true }` → `counts.visits === counts.visitsTotal` (same for drawings/census); dry-run with a recent `watermark` → smaller delta counts.
-3. **Production after merge (author):** `workflow_dispatch` with `catchup: true`. Confirm commit adds only `-catchup.jsonl.age` + one `chain.txt` line under `data/era1/sealed/` (no modifications to existing sealed files). Do not dispatch from this PR.
+1. **Unit tests:** `pnpm test` — window, overlap, missing watermark, same-day / catch-up stems; encrypt-failure leaves chain/`exported_at` untouched. `pnpm typecheck` is part of `pnpm test`.
+2. **Preview:** Vercel Preview for PR #6 green after typecheck fix (`9115d01`).
+3. **Production catch-up** (read-only check, 2026-12-17):
+
+### Production catch-up commit `62d63e3`
+
+Workflow: `workflow_dispatch` run [50113825044](https://github.com/sdnyco/senjafuda/actions/runs/50113825044) (`CATCHUP: 1`), committed as `62d63e3` (`data: nightly export 2026-12-17`).
+
+1. **`git show --stat 62d63e3 -- data/era1/sealed`**
+   - **Added:** `data/era1/sealed/2026-12-17-catchup.jsonl.age` (Bin 0 → 10720215 bytes)
+   - **Modified:** `data/era1/sealed/chain.txt` — `1` insertion, `0` deletions (`1	0` numstat); diff is a single `+` line, no `-` lines
+   - **No existing `.age` file modified** (`git show --diff-filter=M --name-only` under sealed `*.age` is empty)
+   - Chain length 55 → 56
+
+2. **Appended chain line**
+   ```
+   2026-12-17-catchup  89c6d96c1643a6596167e0100ad90f688a5c71a4ac28bb6b0c95ae1a5df1517c  5ba9354e9c02b97d18ae0840818c6f5676f8e87d16ae2c25933591cebe9041be
+   ```
+   - Stem is `2026-12-17-catchup`
+   - Third field equals `sha256` of the previous line (`2026-12-17  349e15a1…`)
+
+3. **`data/era1/exported_at`** = `2026-12-17T17:27:26.115Z` (catch-up timestamp; parent was `2026-12-17T09:00:17.005Z`)
+
+4. **Job log counts:** `Sealed catch-up counts: visits=22833 drawings=234 census=626`
 
 ## Not done here
 
-- Production catch-up dispatch (post-merge).
 - Offline decrypt check of the catch-up file (author only).

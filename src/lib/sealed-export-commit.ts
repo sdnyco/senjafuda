@@ -95,7 +95,7 @@ export function sealAndCommit(opts: SealAndCommitOpts): void {
     }
     if (age.status !== 0) {
       unlinkQuiet(ageOut);
-      const detail = (age.stderr || age.stdout || "").trim();
+      const detail = String(age.stderr ?? age.stdout ?? "").trim();
       throw new Error(
         `age encrypt exited ${age.status}${detail ? `: ${detail}` : ""}`,
       );

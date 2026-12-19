@@ -66,39 +66,52 @@ Not run. Spec verification asked for Preview `x-vercel-cache` and `scripts/era1-
 
 Spec §1 / Revision 1 profiling is **local only, never production**, against a 15×15 fixture (~93 valid cells) on a writable local/dev database, using `next build && next start`.
 
-This machine cannot run that fixture:
+**Date:** 2026-12-19  
+**Database:** Neon `dev` branch. Host `ep-long-base-b9nilytg-pooler.c-7.eu-central-1.aws.neon.tech`, endpoint `ep-long-base-b9nilytg`, branch `br-sparkling-frog-b9grpqiu`. Distinct from the read-only export host `ep-tiny-violet-b9mxedbl-…`. Before any write the branch had only pilot `answers`/`tokens` (no `visits`). Migrations `0000`–`0003` were applied on that host. Fixture: frame 15, 93 valid cells.  
+**Runtime:** Next.js 16.5.2, local `pnpm build` + `next start` on port 3018.  
+**Safety:** connection string not printed or committed. Local `LINK_SIGNING_SECRET` was a throwaway for this run. The profiler fail-opens Upstash so it does not share Preview/Production Redis.  
+**Measurement:** each route starts a fresh `next start`. Cold is the first request after the TCP port is listening. Warm is the median of 20 further requests. Times below are wall ms. macOS `ps` CPU is 10 ms resolution. Wall time includes Neon wait, which is not Active CPU.
 
-- `.env.local` has `DATABASE_URL_READONLY` only. There is no writable `DATABASE_URL`.
-- The read-only URL is the export host (`ep-tiny-violet-…neon.tech`) and must not be used for writes.
-- No local Postgres or Docker.
-- `scripts/profile-007-fixture.mjs` and `scripts/profile-routes.mjs` both exit 1 with `DATABASE_URL is required (local/dev Neon only)`.
+### Per route
 
-Route cold/warm CPU numbers are therefore **not** in this summary. Claude cannot write Revision 2 from production-sized route timings until a writable local/dev Neon URL is available.
+| Route | Status | Cold ms | Warm ms | Biggest single cost |
+|---|---:|---:|---:|---|
+| `/` | 200 | 794 | 118 | Cold start / module init (~676 ms of the cold wall) |
+| `/s/{v}/draw` | 200 | 808 | 151 | Cold start / module init (~657 ms) |
+| expired `draw/{pid}` | 302 | 703 | 98 | Cold start / module init (~605 ms) |
+| `decline/{rid}` | 302 | 614 | 97 | Cold start / module init (~517 ms) |
+| census GET | 200 | 818 | 185 | Cold start / module init (~633 ms) |
+| census write | 302 | 826 | 129 | Cold start / module init (~697 ms) |
+| stale draw | 200 | 682 | 39 | Cold start / module init (~642 ms) |
+| stale decline | 200 | 740 | 54 | Cold start / module init (~686 ms) |
+| stale census | 200 | 1045 | 44 | Cold start / module init (~1002 ms) |
+| expired `fresh` | 200 | 415 | 9 | Cold start / module init (~406 ms) |
+| `/sign` | 200 | 770 | 156 | Cold start / module init (~614 ms) |
+| `/robots.txt` | 200 | 438 | 6 | Cold start / module init (~432 ms) |
 
-### Partial canvas split (no database)
+Warm canvas pages (`/`, draw, census GET, `/sign`) stay around 118–185 ms. Warm stale pages and expired `fresh` are 9–54 ms. `/robots.txt` warm is 6 ms.
 
-In-process, 15×15 with seed + 92 marks, after warmup:
+### Split (where practical)
+
+In-process, after warmup, on this machine:
 
 | Work | Time |
 |---|---:|
-| `renderCanvasText` | ~0.10 ms |
-| `CanvasPre` `renderToStaticMarkup` (006 spans) | ~8.9 ms |
+| Import canvas / signing / visits / CanvasPre / db | 38.6 ms |
+| `renderCanvasText` (15×15, 93 cells) | 0.11 ms |
+| `CanvasPre` `renderToStaticMarkup` (006 spans) | 7.9 ms |
+| `signPayload` | 0.013 ms |
+| `verifySignature` | 0.012 ms |
 
-`pre` text identity held on that markup. These numbers are React/CPU only. They do not include module init, DB wait, or a full page render, and they are not a substitute for the specified route profile.
+`pre.textContent` identity held on the 15×15 markup. Signing is negligible next to a warm request. Canvas React markup is ~8 ms, well below warm canvas-page wall times, so the remaining warm cost is request work around Neon (and HTML/RSC), not glyph layout or HMAC.
 
-To run the full profile later, on a writable **dev** Neon branch (never production, never the readonly export URL):
+Process listen before the first request was ~410–680 ms. First-request CPU was ~470–770 ms; warm CPU medians were 10–50 ms.
 
-```bash
-pnpm build
-PROFILE_FIXTURE=1 DATABASE_URL=... LINK_SIGNING_SECRET=... node scripts/profile-007-fixture.mjs
-pnpm exec tsx scripts/profile-routes.mjs
-```
-
-The fixture rewrites visitor drawings on that local/dev database (`PROFILE_FIXTURE=1` required).
+Revision 2 can use these numbers. The largest practical costs are cold start on every fresh process, then warm work on canvas-bearing pages.
 
 ## Follow-ups
 
-- Revision 2 waits on the route profile numbers.
+- Claude writes Revision 2 from the profile table above.
 - `docs/PROJECT-STATE.md` was left for the author.
 
 ## Production check (2026-12-19, after 602bada)

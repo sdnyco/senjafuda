@@ -1,6 +1,6 @@
 import { aiUserFetchRobotsUserAgents } from "@/lib/ua-rules";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
 /** Same path rules for `*` and for crawlers that must not inherit agent Allow. */
 const DEFAULT_CRAWLER_RULES = `Allow: /

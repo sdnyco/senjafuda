@@ -29,14 +29,18 @@ const nextConfig: NextConfig = {
         source: "/sign",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
+    ];
+  },
+  async redirects() {
+    const destination =
+      process.env.GITHUB_DATA_URL ??
+      process.env.NEXT_PUBLIC_GITHUB_DATA_URL ??
+      "https://github.com/";
+    return [
       {
-        source: "/record",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, s-maxage=300, stale-while-revalidate=60",
-          },
-        ],
+        source: "/data",
+        destination,
+        statusCode: 302,
       },
     ];
   },

@@ -45,6 +45,7 @@ next-env.d.ts
 .tools/
 .tmp-export-dry-run/
 .tmp-ip-ua-check.mjs
+.tmp-007-profile/
 
 # Never commit sealed plaintext (age encrypt temp / accident)
 data/era1/sealed/*.jsonl

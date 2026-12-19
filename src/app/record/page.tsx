@@ -5,7 +5,6 @@ import { canvasState, drawings, visits } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { getFrameSize, loadValidCells } from "@/lib/canvas";
 
-export const dynamic = "force-dynamic";
 export const revalidate = 300;
 
 export default async function RecordPage() {

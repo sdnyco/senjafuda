@@ -2,7 +2,7 @@ import { readFileSync } from "fs";
 import path from "path";
 import { loadEra1Vocab } from "@/lib/era1-vocab";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
 export function GET() {
   const header = readFileSync(
@@ -51,7 +51,6 @@ Public canvas and totals: /data (GitHub). Attribution and census answers are sea
   return new Response(body, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
     },
   });
 }

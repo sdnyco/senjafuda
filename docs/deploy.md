@@ -18,7 +18,7 @@
 | `LINK_SIGNING_SECRET` | HMAC secret for signed write links (**required** in production; different value on Preview). `openssl rand -hex 32` |
 | `EXPORT_ID_SALT` | Salt for `public_id` (**required** in production; must match the Actions secret on Production). Never rotate |
 | `TEST_HOOK_SECRET` | Preview-only smoke-test hooks; never set in Production |
-| `GITHUB_DATA_URL` | Full URL to this repo’s `/data` folder on GitHub (used by `GET /data`) |
+| `GITHUB_DATA_URL` | Full URL to this repo’s `/data` folder on GitHub (302 destination for `/data` in `next.config.ts`) |
 | `SITE_ORIGIN` | Canonical public origin: `https://senjafuda.org` (**required** in production; also a GitHub Actions secret for export / IA) |
 | `PRODUCTION_DATABASE_URL` | Optional on Preview: set to the production `DATABASE_URL` so a mis-pointed preview fails the build / runtime instead of writing to the permanent record |
 

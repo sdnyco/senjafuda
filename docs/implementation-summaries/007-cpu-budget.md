@@ -99,5 +99,21 @@ The fixture rewrites visitor drawings on that local/dev database (`PROFILE_FIXTU
 ## Follow-ups
 
 - Revision 2 waits on the route profile numbers.
-- `docs/deploy.md` still describes `/data` as `GET /data`; the redirect is now in `next.config.ts`.
 - `docs/PROJECT-STATE.md` was left for the author.
+
+## Production check (2026-12-19, after 602bada)
+
+**Target:** https://senjafuda.org  
+**Commit:** `602bada` (Vercel status: Deployment has completed)  
+**Method:** read-only `curl`, redirects not followed. Did not GET `/`. No test headers. No protection bypass.
+
+| Check | Result | Notes |
+|---|---|---|
+| `/robots.txt` body | PASS | Byte-identical to `aiUserFetchRobotsUserAgents()` generator output (547 bytes). GET 1 and GET 2 both `x-vercel-cache: HIT`. |
+| `/llms.txt` body | PASS | Byte-identical to the route generator output (3104 bytes). GET 1 and GET 2 both `x-vercel-cache: HIT`. |
+| `/record` live data | PASS | Frame **15×15**, filled cells **93** (including centre seed). Totals: visits **23004**, entries **92**, declines **365**. Not the empty 5×5 / zero-totals fallback. Nightly `/data` export is older (22876 / 90 / 364), as expected. |
+| `/record` cache | PASS | GET 1 `x-vercel-cache: STALE` (`age: 4910`, `x-nextjs-stale-time: 300`). GET 2 `HIT`. Same etag `"qjmm54sqeq1hvm"`. |
+| `/data` | PASS | **302** `location: https://github.com/sdnyco/senjafuda/tree/main/data`. |
+| `/source-cap` | PASS | 200. GET 1 `PRERENDER`, GET 2 `HIT`. |
+| `/decline-cap` | PASS | 200. GET 1 `PRERENDER`, GET 2 `HIT`. |
+| `HEAD /` | PASS | 200, empty body (0 bytes), `cache-control: no-store`. |

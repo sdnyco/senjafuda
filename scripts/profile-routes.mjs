@@ -71,28 +71,37 @@ async function cpuMs(pid) {
 
 async function waitReady(child) {
   const start = Date.now();
+  const net = await import("net");
   while (Date.now() - start < 20000) {
     if (child.exitCode !== null) {
       refuse(`next start exited ${child.exitCode}`);
     }
-    try {
-      const res = await fetch(`${BASE}/robots.txt`);
-      if (res.ok) return;
-    } catch {
-      // retry
-    }
-    await new Promise((r) => setTimeout(r, 100));
+    const listening = await new Promise((resolve) => {
+      const socket = net.connect({ host: "127.0.0.1", port: PORT }, () => {
+        socket.end();
+        resolve(true);
+      });
+      socket.on("error", () => resolve(false));
+    });
+    if (listening) return Date.now() - start;
+    await new Promise((r) => setTimeout(r, 50));
   }
   refuse("next start did not become ready");
 }
 
 function startServer() {
+  // Fail-open locally: do not share Preview/Production Upstash keys.
   const child = spawn(
     process.execPath,
     [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)],
     {
       cwd: ROOT,
-      env: { ...process.env, PORT: String(PORT) },
+      env: {
+        ...process.env,
+        PORT: String(PORT),
+        UPSTASH_REDIS_REST_URL: "",
+        UPSTASH_REDIS_REST_TOKEN: "",
+      },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -125,7 +134,7 @@ async function hit(urlPath) {
 async function measureRoute(name, urlPath) {
   const child = startServer();
   try {
-    await waitReady(child);
+    const listenMs = await waitReady(child);
     const cpu0 = await cpuMs(child.pid);
     const cold = await hit(urlPath);
     const cpu1 = await cpuMs(child.pid);
@@ -145,10 +154,12 @@ async function measureRoute(name, urlPath) {
       path: urlPath,
       status: cold.status,
       bytes: cold.bytes,
+      listenMs,
       coldWallMs: Number(cold.wallMs.toFixed(2)),
       coldCpuMs: Math.max(0, cpu1 - cpu0),
       warmWallMs: Number(median(warmWall).toFixed(2)),
       warmCpuMs: Number(median(warmCpu).toFixed(2)),
+      initWallMs: Number(Math.max(0, cold.wallMs - median(warmWall)).toFixed(2)),
     };
   } finally {
     await stopServer(child);
@@ -182,10 +193,57 @@ async function canvasSplit() {
     renderToStaticMarkup(createElement(CanvasPre, { frameSize: 15, cells }));
   }
   const reactMs = (performance.now() - t1) / 50;
+  const markup = renderToStaticMarkup(createElement(CanvasPre, { frameSize: 15, cells }));
+  const text = renderCanvasText({ frameSize: 15, cells });
+  const pre = markup.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/);
+  const stripped = pre ? pre[1].replace(/<[^>]+>/g, "") : "";
   return {
     renderCanvasTextMs: Number(textMs.toFixed(3)),
     canvasPreMarkupMs: Number(reactMs.toFixed(3)),
+    textIdentity: stripped === text,
   };
+}
+
+async function signingSplit() {
+  const { signPayload, verifySignature } = await import("../src/lib/link-sign.ts");
+  const visitId = "A".repeat(26);
+  const t0 = performance.now();
+  let last = "";
+  for (let i = 0; i < 500; i++) {
+    last = signPayload({
+      visitId,
+      action: "draw",
+      target: "p1",
+      x: "1",
+      y: "0",
+    }).n;
+  }
+  const signMs = (performance.now() - t0) / 500;
+  const t1 = performance.now();
+  for (let i = 0; i < 500; i++) {
+    verifySignature(last, {
+      visitId,
+      action: "draw",
+      target: "p1",
+      x: "1",
+      y: "0",
+    });
+  }
+  const verifyMs = (performance.now() - t1) / 500;
+  return {
+    signMs: Number(signMs.toFixed(3)),
+    verifyMs: Number(verifyMs.toFixed(3)),
+  };
+}
+
+async function moduleInitSplit() {
+  const t0 = performance.now();
+  await import("../src/lib/canvas.ts");
+  await import("../src/lib/link-sign.ts");
+  await import("../src/lib/visits.ts");
+  await import("../src/components/CanvasPre.tsx");
+  await import("../src/db/index.ts");
+  return { importMs: Number((performance.now() - t0).toFixed(2)) };
 }
 
 async function main() {
@@ -221,6 +279,8 @@ async function main() {
     results.push(await measureRoute(name, urlPath));
   }
   const split = await canvasSplit();
+  const signing = await signingSplit();
+  const moduleInit = await moduleInitSplit();
   const report = {
     measuredAt: new Date().toISOString(),
     host: hostOf(process.env.DATABASE_URL),
@@ -229,8 +289,10 @@ async function main() {
       validCells: fixture.validCells,
     },
     note:
-      "cold/warm CPU from macOS ps cputime (10ms resolution). Wall time includes DB/Redis wait, which is not Active CPU.",
+      "cold/warm wall ms from next start. First request is cold: waitReady only checks the TCP port. CPU from macOS ps cputime (10ms resolution). Wall time includes DB wait, which is not Active CPU. Local profile fail-opens Upstash so it does not share Preview/Production Redis.",
     canvasSplit: split,
+    signingSplit: signing,
+    moduleInit,
     routes: results,
   };
   mkdirSync(path.dirname(OUT), { recursive: true });

@@ -1,0 +1,10 @@
+---
+description: Protect the production visit count, keep installs in-repo, and match verification to risk
+alwaysApply: true
+---
+
+# Production checks and verification
+
+- Never request `/` on production (`senjafuda.org`): it creates a visit. Read-only checks on production use other routes only.
+- Never install packages or tools outside the repo, or into system Python, without asking first.
+- Match verification to risk: display-only changes → tests + PR, Sidney checks visually. Preview smoke only for changes to the drawing flow, links, caps, seal, export or data.

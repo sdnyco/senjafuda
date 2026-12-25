@@ -17,7 +17,7 @@
 }
 
 html {
-  height: 100%;
+  min-height: 100%;
 }
 
 html,
@@ -37,6 +37,8 @@ body {
     radial-gradient(1200px 600px at 10% -10%, #dfe8f2 0%, transparent 55%),
     radial-gradient(900px 500px at 100% 0%, #d5e4e7 0%, transparent 50%),
     linear-gradient(180deg, var(--paper1), var(--paper0));
+  background-color: var(--paper0);
+  background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
 }
 
